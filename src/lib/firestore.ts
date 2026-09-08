@@ -47,8 +47,13 @@ export async function getBookingById(id: string): Promise<Booking | null> {
 }
 
 export async function createBooking(data: Omit<Booking, "id" | "createdAt" | "updatedAt">) {
+  // Remove undefined fields to prevent Firestore 'Unsupported field value: undefined' errors
+  const cleanData = Object.fromEntries(
+    Object.entries(data).filter(([_, value]) => value !== undefined)
+  );
+
   const ref = await addDoc(collection(db, "bookings"), {
-    ...data,
+    ...cleanData,
     createdAt: Timestamp.now(),
     updatedAt: Timestamp.now(),
   });

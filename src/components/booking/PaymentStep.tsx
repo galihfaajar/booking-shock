@@ -57,14 +57,14 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
       const bookingNumber = generateBookingNumber();
       const bookingId = await createBooking({
         userId: user?.uid,
-        customerName: bookingData.customerName,
-        phone: bookingData.phone,
-        motorType: bookingData.motorType,
-        motorTypeCustom: bookingData.motorTypeCustom,
-        plateNumber: bookingData.plateNumber,
-        complaint: bookingData.complaint,
-        date: bookingData.date,
-        timeSlot: bookingData.timeSlot,
+        customerName: bookingData.customerName || "",
+        phone: bookingData.phone || "",
+        motorType: bookingData.motorType || "",
+        ...(bookingData.motorTypeCustom ? { motorTypeCustom: bookingData.motorTypeCustom } : {}),
+        ...(bookingData.plateNumber ? { plateNumber: bookingData.plateNumber } : {}),
+        complaint: bookingData.complaint || "",
+        date: bookingData.date || "",
+        timeSlot: bookingData.timeSlot || "",
         bookingStatus: "waiting_verification",
         paymentStatus: "pending",
         paymentMethod: selectedMethod,
@@ -73,9 +73,10 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
 
       toast.success("Booking berhasil dibuat!");
       onSuccess(bookingId);
-    } catch (err) {
-      toast.error("Gagal membuat booking. Coba lagi.");
-      console.error(err);
+    } catch (err: any) {
+      const errorMsg = err?.message || "Gagal membuat booking. Coba lagi.";
+      toast.error(`Gagal membuat booking: ${errorMsg}`);
+      console.error("Booking creation error:", err);
     } finally {
       setIsSubmitting(false);
     }
