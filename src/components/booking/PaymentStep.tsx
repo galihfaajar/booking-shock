@@ -15,7 +15,7 @@ import dayjs from "dayjs";
 
 interface PaymentStepProps {
   bookingData: BookingData;
-  onSuccess: (bookingId: string) => void;
+  onSuccess: (bookingId: string, bookingNumber: string) => void;
   onBack: () => void;
 }
 
@@ -62,7 +62,7 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
         motorType: bookingData.motorType || "",
         ...(bookingData.motorTypeCustom ? { motorTypeCustom: bookingData.motorTypeCustom } : {}),
         ...(bookingData.plateNumber ? { plateNumber: bookingData.plateNumber } : {}),
-        complaint: bookingData.complaint || "",
+        complaint: "",
         date: bookingData.date || "",
         timeSlot: bookingData.timeSlot || "",
         bookingStatus: "waiting_verification",
@@ -72,7 +72,7 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
       });
 
       toast.success("Booking berhasil dibuat!");
-      onSuccess(bookingId);
+      onSuccess(bookingId, bookingNumber);
     } catch (err: any) {
       const errorMsg = err?.message || "Gagal membuat booking. Coba lagi.";
       toast.error(`Gagal membuat booking: ${errorMsg}`);

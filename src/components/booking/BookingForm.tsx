@@ -1,11 +1,10 @@
 "use client";
 
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { motion } from "framer-motion";
-import { ArrowLeft, ArrowRight, Bike, User, Phone, FileText, Hash } from "lucide-react";
+import { ArrowLeft, ArrowRight, Bike, User, Phone, Hash } from "lucide-react";
 import { MOTOR_TYPES } from "@/types";
 import { cn } from "@/lib/utils";
 import type { BookingData } from "@/app/booking/page";
@@ -16,7 +15,6 @@ const schema = z.object({
   motorType: z.string().min(1, "Pilih jenis motor"),
   motorTypeCustom: z.string().optional(),
   plateNumber: z.string().optional(),
-  complaint: z.string().min(10, "Keluhan minimal 10 karakter"),
 });
 
 type FormValues = z.infer<typeof schema>;
@@ -41,7 +39,6 @@ export function BookingForm({ initialData, onSubmit, onBack }: BookingFormProps)
       motorType: initialData.motorType || "",
       motorTypeCustom: initialData.motorTypeCustom || "",
       plateNumber: initialData.plateNumber || "",
-      complaint: initialData.complaint || "",
     },
   });
 
@@ -55,7 +52,6 @@ export function BookingForm({ initialData, onSubmit, onBack }: BookingFormProps)
       motorType: isOther ? values.motorTypeCustom || "Lainnya" : values.motorType,
       motorTypeCustom: values.motorTypeCustom,
       plateNumber: values.plateNumber,
-      complaint: values.complaint,
     });
   };
 
@@ -156,24 +152,6 @@ export function BookingForm({ initialData, onSubmit, onBack }: BookingFormProps)
             placeholder="Contoh: B 1234 XYZ"
             className="input-field"
           />
-        </div>
-
-        {/* Complaint */}
-        <div>
-          <label className="block text-sm font-medium text-zinc-300 mb-1.5">
-            <FileText className="w-3.5 h-3.5 inline mr-1.5 text-orange-400" />
-            Keluhan Shockbreaker <span className="text-red-400">*</span>
-          </label>
-          <textarea
-            {...register("complaint")}
-            rows={4}
-            placeholder="Contoh: Shock depan bunyi saat melewati jalan berlubang, terasa keras..."
-            className={cn("input-field resize-none", errors.complaint && "border-red-500/50")}
-          />
-          {errors.complaint && (
-            <p className="text-xs text-red-400 mt-1">{errors.complaint.message}</p>
-          )}
-          <p className="text-xs text-zinc-600 mt-1">Deskripsikan keluhan dengan jelas agar mekanik dapat mempersiapkan servis</p>
         </div>
 
         <button type="submit" className="btn-primary w-full justify-center py-3.5">

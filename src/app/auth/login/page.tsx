@@ -29,12 +29,23 @@ export default function LoginPage() {
     resolver: zodResolver(loginSchema),
   });
 
-  const onSubmit = async (data: LoginForm) => {
+const onSubmit = async (data: LoginForm) => {
     setLoading(true);
     try {
-      await signIn(data.email, data.password);
+      const userCredential = await signIn(data.email, data.password);
       toast.success("Selamat datang kembali!");
-      router.push("/dashboard");
+
+      // Cek role dari Firestore untuk redirect yang tepat
+      const { getDoc, doc } = await import("firebase/firestore");
+      const { db } = await import("@/lib/firebase");
+      const userDoc = await getDoc(doc(db, "users", userCredential.uid));
+      const role = userDoc.data()?.role;
+
+      if (role === "admin") {
+        router.push("/admin");
+      } else {
+        router.push("/");
+      }
     } catch (err: any) {
       const msg =
         err.code === "auth/wrong-password" || err.code === "auth/user-not-found"

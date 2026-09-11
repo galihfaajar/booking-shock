@@ -39,6 +39,57 @@ export async function getBookings(date?: string) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Booking));
 }
 
+export function subscribeToBookings(callback: (bookings: Booking[]) => void) {
+  const bookingsRef = collection(db, "bookings");
+  return onSnapshot(
+    bookingsRef,
+    (snap) => {
+      const bookings = snap.docs.map((d) => ({ id: d.id, ...d.data() } as Booking));
+      bookings.sort((a, b) => {
+        const timeA = a.createdAt?.seconds ?? (typeof a.createdAt === "number" ? a.createdAt : 0);
+        const timeB = b.createdAt?.seconds ?? (typeof b.createdAt === "number" ? b.createdAt : 0);
+        return timeB - timeA;
+      });
+      callback(bookings);
+    },
+    (err) => {
+      console.error("Realtime bookings subscription error:", err);
+    }
+  );
+}
+
+export function computeStatsFromBookings(bookings: Booking[]) {
+  const today = dayjs().format("YYYY-MM-DD");
+  const weekStart = dayjs().startOf("week").format("YYYY-MM-DD");
+  const monthStart = dayjs().startOf("month").format("YYYY-MM-DD");
+
+  const todayBookings = bookings.filter((b) => b.date === today);
+  const weekBookings = bookings.filter((b) => b.date >= weekStart);
+  const monthBookings = bookings.filter((b) => b.date >= monthStart);
+
+  const confirmedBookings = bookings.filter((b) => b.bookingStatus === "confirmed");
+  const pendingBookings = bookings.filter(
+    (b) => b.bookingStatus === "pending_payment" || b.bookingStatus === "waiting_verification"
+  );
+  const completedBookings = bookings.filter((b) => b.bookingStatus === "completed");
+  const cancelledBookings = bookings.filter((b) => b.bookingStatus === "cancelled");
+
+  const dpRevenue = confirmedBookings.length * 50000 + completedBookings.length * 50000;
+
+  return {
+    todayTotal: todayBookings.length,
+    weekTotal: weekBookings.length,
+    monthTotal: monthBookings.length,
+    dpRevenue,
+    confirmedCount: confirmedBookings.length,
+    pendingCount: pendingBookings.length,
+    completedCount: completedBookings.length,
+    cancelledCount: cancelledBookings.length,
+    todaySlotsFilled: todayBookings.filter((b) => b.bookingStatus !== "cancelled").length,
+    todaySlotsEmpty: 10 - todayBookings.filter((b) => b.bookingStatus !== "cancelled").length,
+  };
+}
+
 export async function getBookingById(id: string): Promise<Booking | null> {
   const docRef = doc(db, "bookings", id);
   const snap = await getDoc(docRef);

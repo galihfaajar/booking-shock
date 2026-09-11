@@ -71,8 +71,8 @@ export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) 
           >
             <div className="flex items-center justify-between mb-5">
               <div>
-                <p className="text-xs text-zinc-500 mb-1">Nomor Booking</p>
-                <p className="font-mono font-bold text-orange-400 text-lg">#{bookingId.slice(-8).toUpperCase()}</p>
+                <p className="text-xs text-zinc-500 mb-1">Kode Booking</p>
+                <p className="font-mono font-bold text-orange-400 text-lg">{bookingData.bookingNumber || `#${bookingId.slice(-8).toUpperCase()}`}</p>
               </div>
               <span className="status-badge bg-yellow-500/10 text-yellow-400 border border-yellow-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-yellow-400 animate-pulse" />
@@ -108,7 +108,7 @@ export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) 
 
             <div className="mt-4 pt-4 border-t border-white/5">
               <p className="text-xs text-zinc-500">
-                Simpan nomor booking di atas. Tunjukkan saat tiba di bengkel.
+                📌 Simpan kode booking di atas. Gunakan untuk cek status booking atau tunjukkan saat tiba di bengkel.
               </p>
             </div>
           </motion.div>
@@ -123,9 +123,9 @@ export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) 
             <p className="text-sm font-semibold text-blue-300 mb-2">📋 Langkah Selanjutnya</p>
             <ul className="space-y-1.5 text-xs text-zinc-400">
               <li>1. Kirimkan screenshot bukti transfer via WhatsApp ke admin</li>
-              <li>2. Setelah bukti dikirim, admin akan memverifikasi dan mengubah status menjadi "Dikonfirmasi"</li>
+              <li>2. Setelah bukti dikirim, admin akan memverifikasi dan mengubah status menjadi &quot;Dikonfirmasi&quot;</li>
               <li>3. Datang ke bengkel sesuai jadwal yang dipilih</li>
-              <li>4. Tunjukkan nomor booking kepada mekanik</li>
+              <li>4. Tunjukkan kode booking kepada mekanik</li>
             </ul>
           </motion.div>
 
@@ -135,8 +135,8 @@ export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) 
             transition={{ delay: 0.6 }}
             className="flex flex-col gap-3"
           >
-            <Link href="/dashboard" className="btn-primary justify-center py-3.5">
-              Lihat Dashboard Booking
+            <Link href={`/cek-booking?kode=${bookingData.bookingNumber || bookingId}`} className="btn-primary justify-center py-3.5">
+              Cek Status Booking
               <ArrowRight className="w-4 h-4" />
             </Link>
             <Link href="/" className="btn-secondary justify-center py-3.5">

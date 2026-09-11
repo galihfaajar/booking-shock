@@ -38,7 +38,7 @@ export interface BookingData {
   motorType: string;
   motorTypeCustom?: string;
   plateNumber?: string;
-  complaint: string;
+  bookingNumber?: string;
   paymentMethod: "qris" | "transfer" | "ewallet";
   paymentProof?: File;
 }
@@ -67,8 +67,9 @@ export default function BookingPage() {
     goNext();
   };
 
-  const handlePaymentSuccess = (id: string) => {
+  const handlePaymentSuccess = (id: string, bookingNumber: string) => {
     setBookingId(id);
+    setBookingData((p) => ({ ...p, bookingNumber }));
     setIsSuccess(true);
   };
 

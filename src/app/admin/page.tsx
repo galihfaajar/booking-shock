@@ -1,12 +1,13 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState, useEffect, useMemo } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import {
-  getBookings, getDashboardStats, updateBooking, deleteBooking
+  getBookings, getDashboardStats, updateBooking, deleteBooking,
+  subscribeToBookings, computeStatsFromBookings
 } from "@/lib/firestore";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/ui/Badge";
 import { StatCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
@@ -57,7 +58,6 @@ function StatCard({ label, value, icon: Icon, color, change }: {
 export default function AdminDashboard() {
   const { user, isAdmin, logout } = useAuth();
   const router = useRouter();
-  const qc = useQueryClient();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
@@ -65,24 +65,28 @@ export default function AdminDashboard() {
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
+  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookingsLoading, setBookingsLoading] = useState(true);
+
+  // Real-time listener for bookings
+  useEffect(() => {
+    setBookingsLoading(true);
+    const unsub = subscribeToBookings((data) => {
+      setBookings(data);
+      setBookingsLoading(false);
+    });
+
+    return () => unsub();
+  }, []);
+
+  const stats = useMemo(() => computeStatsFromBookings(bookings), [bookings]);
+  const statsLoading = bookingsLoading;
+
   // Redirect if not admin
   if (user && !isAdmin) {
     router.replace("/dashboard");
     return null;
   }
-
-  const { data: stats, isLoading: statsLoading } = useQuery({
-    queryKey: ["admin-stats"],
-    queryFn: getDashboardStats,
-    enabled: !!user && isAdmin,
-    refetchInterval: 60000,
-  });
-
-  const { data: bookings = [], isLoading: bookingsLoading } = useQuery({
-    queryKey: ["admin-bookings"],
-    queryFn: () => getBookings(),
-    enabled: !!user && isAdmin,
-  });
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => updateBooking(id, {
@@ -91,9 +95,10 @@ export default function AdminDashboard() {
     }),
     onSuccess: () => {
       toast.success("Booking dikonfirmasi!");
-      qc.invalidateQueries({ queryKey: ["admin-bookings"] });
-      qc.invalidateQueries({ queryKey: ["admin-stats"] });
       setSelectedBooking(null);
+    },
+    onError: (err: any) => {
+      toast.error(`Gagal mengkonfirmasi booking: ${err?.message || "Izin ditolak"}`);
     },
   });
 
@@ -103,9 +108,24 @@ export default function AdminDashboard() {
       paymentStatus: "rejected",
     }),
     onSuccess: () => {
-      toast.error("Booking ditolak.");
-      qc.invalidateQueries({ queryKey: ["admin-bookings"] });
+      toast.error("Booking ditolak/dibatalkan.");
       setSelectedBooking(null);
+    },
+    onError: (err: any) => {
+      toast.error(`Gagal membatalkan booking: ${err?.message || "Izin ditolak"}`);
+    },
+  });
+
+  const completeMutation = useMutation({
+    mutationFn: (id: string) => updateBooking(id, {
+      bookingStatus: "completed",
+    }),
+    onSuccess: () => {
+      toast.success("Booking ditandai selesai!");
+      setSelectedBooking(null);
+    },
+    onError: (err: any) => {
+      toast.error(`Gagal mengupdate booking: ${err?.message || "Izin ditolak"}`);
     },
   });
 
@@ -113,8 +133,10 @@ export default function AdminDashboard() {
     mutationFn: (id: string) => deleteBooking(id),
     onSuccess: () => {
       toast.success("Booking dihapus.");
-      qc.invalidateQueries({ queryKey: ["admin-bookings"] });
       setDeleteTarget(null);
+    },
+    onError: (err: any) => {
+      toast.error(`Gagal menghapus booking: ${err?.message || "Izin ditolak"}`);
     },
   });
 
@@ -437,8 +459,8 @@ export default function AdminDashboard() {
             </div>
 
             <div className="bg-white/3 rounded-xl p-3 border border-white/5">
-              <p className="text-xs text-zinc-500 mb-1">Keluhan</p>
-              <p className="text-sm text-zinc-300">{selectedBooking.complaint}</p>
+              <p className="text-xs text-zinc-500 mb-1">Kode Booking</p>
+              <p className="text-sm font-mono font-bold text-orange-400">{selectedBooking.bookingNumber || `-`}</p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -453,7 +475,7 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {selectedBooking.bookingStatus === "waiting_verification" && (
+            {(selectedBooking.bookingStatus === "waiting_verification" || selectedBooking.bookingStatus === "pending_payment") && (
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => approveMutation.mutate(selectedBooking.id)}
@@ -461,7 +483,7 @@ export default function AdminDashboard() {
                   className="btn-primary flex-1 justify-center py-3"
                 >
                   {approveMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
-                  Approve
+                  Approve / Dikonfirmasi
                 </button>
                 <button
                   onClick={() => rejectMutation.mutate(selectedBooking.id)}
@@ -469,7 +491,28 @@ export default function AdminDashboard() {
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-sm font-semibold transition-all"
                 >
                   {rejectMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
-                  Reject
+                  Tolak / Batalkan
+                </button>
+              </div>
+            )}
+
+            {selectedBooking.bookingStatus === "confirmed" && (
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => completeMutation.mutate(selectedBooking.id)}
+                  disabled={completeMutation.isPending}
+                  className="btn-primary flex-1 justify-center py-3 bg-emerald-600 hover:bg-emerald-700"
+                >
+                  {completeMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                  Tandai Selesai Servis
+                </button>
+                <button
+                  onClick={() => rejectMutation.mutate(selectedBooking.id)}
+                  disabled={rejectMutation.isPending}
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-sm font-semibold transition-all"
+                >
+                  {rejectMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+                  Batalkan
                 </button>
               </div>
             )}
