@@ -486,7 +486,7 @@ export default function HomePage() {
                   <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
                 <a
-                  href="https://wa.me/628xxxxxxxxxx"
+                  href="https://wa.me/6289691722483?text=Halo%20Yonz%20Suspension%2C%20saya%20ingin%20bertanya%20tentang%20jadwal%20servis%20shockbreaker."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-secondary text-base px-8 py-4"

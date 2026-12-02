@@ -32,7 +32,7 @@ export default function Footer() {
                 <Share2 className="w-4 h-4" />
               </a>
               <a
-                href="https://wa.me/628xxxxxxxxxx"
+                href="https://wa.me/6289691722483?text=Halo%20Yonz%20Suspension%2C%20saya%20ingin%20bertanya%20tentang%20servis%20shockbreaker%20motor%20saya."
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-400 hover:text-orange-400 hover:border-orange-500/30 transition-all"
@@ -105,7 +105,7 @@ export default function Footer() {
                 <div>
                   <p className="text-xs font-medium text-white">WhatsApp</p>
                   <a
-                    href="https://wa.me/628xxxxxxxxxx"
+                    href="https://wa.me/6289691722483?text=Halo%20Yonz%20Suspension%2C%20saya%20ingin%20bertanya%20tentang%20servis%20shockbreaker%20motor%20saya."
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-orange-400 hover:text-orange-300 transition-colors"

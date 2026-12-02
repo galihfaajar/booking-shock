@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useRef } from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
   ArrowLeft, Upload, Loader2, CreditCard,
-  Smartphone, Building2, CheckCircle2, X
+  Smartphone, Building2, CheckCircle2, X, Download
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createBooking } from "@/lib/firestore";
@@ -157,8 +158,39 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
             {selectedMethod === "ewallet" && "Transfer E-Wallet ke"}
           </p>
           {selectedMethod === "qris" && (
-            <div className="flex items-center justify-center bg-white rounded-2xl p-4 w-36 h-36">
-              <p className="text-zinc-400 text-xs text-center">QR Code akan muncul setelah dikonfigurasi</p>
+            <div className="flex flex-col sm:flex-row items-center gap-5">
+              <div className="bg-white rounded-2xl p-2.5 w-56 sm:w-60 shrink-0 shadow-lg overflow-hidden">
+                <Image
+                  src="/images/qris.jpg"
+                  alt="QRIS Galih Fajar - Yonz Suspension"
+                  width={721}
+                  height={1024}
+                  className="w-full h-auto rounded-xl"
+                  priority
+                />
+              </div>
+              <div className="space-y-2.5 text-sm text-center sm:text-left">
+                <div>
+                  <p className="text-xs text-zinc-500">Nama Merchant</p>
+                  <p className="text-white font-semibold">GALIH FAJAR</p>
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-500">NMID</p>
+                  <p className="text-white font-mono text-xs">ID1026587373790</p>
+                </div>
+                <div>
+                  <p className="text-xs text-zinc-500">Nominal DP</p>
+                  <p className="text-orange-400 font-bold">Rp50.000</p>
+                </div>
+                <a
+                  href="/images/qris.jpg"
+                  download="QRIS-Yonz-Suspension.jpg"
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-white transition-colors mt-1"
+                >
+                  <Download className="w-3.5 h-3.5 text-orange-400" />
+                  Simpan Gambar QRIS
+                </a>
+              </div>
             </div>
           )}
           {selectedMethod === "transfer" && (
@@ -185,7 +217,7 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Nomor</span>
-                <span className="text-white font-mono font-semibold">08xxxxxxxxxx</span>
+                <span className="text-white font-mono font-semibold">089691722483</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Atas Nama</span>
