@@ -1,29 +1,36 @@
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
 import {
   getBookings, getDashboardStats, updateBooking, deleteBooking,
-  subscribeToBookings, computeStatsFromBookings
+  subscribeToBookings, computeStatsFromBookings,
+  getSlotSettings, getWorkshopSettings,
 } from "@/lib/firestore";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/ui/Badge";
 import { StatCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
 import { NoDataState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
+import { AdminSettings } from "@/components/admin/AdminSettings";
 import {
   LayoutDashboard, CalendarDays, List, Settings, LogOut,
   TrendingUp, Users, CheckCircle2, XCircle, Clock, DollarSign,
   Search, Filter, MoreHorizontal, Eye, Trash2, RefreshCw,
   Loader2, Zap, AlertTriangle, ChevronRight, Menu, X,
-  Phone, Bike, FileText
+  Phone, Bike, FileText, MessageCircle
 } from "lucide-react";
 import { toast } from "sonner";
 import dayjs from "dayjs";
 import "dayjs/locale/id";
-import { cn } from "@/lib/utils";
+import {
+  cn,
+  formatWhatsAppNumber,
+  buildWhatsAppReminderMessage,
+  getWhatsAppReminderUrl,
+} from "@/lib/utils";
 import type { Booking, BookingStatus } from "@/types";
 
 dayjs.locale("id");
@@ -56,20 +63,36 @@ function StatCard({ label, value, icon: Icon, color, change }: {
 }
 
 export default function AdminDashboard() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, loading: authLoading, isAdmin, logout } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
+  const [reminderMessage, setReminderMessage] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    if (selectedBooking) {
+      setReminderMessage(buildWhatsAppReminderMessage(selectedBooking));
+    }
+  }, [selectedBooking]);
 
   const [bookings, setBookings] = useState<Booking[]>([]);
   const [bookingsLoading, setBookingsLoading] = useState(true);
 
-  // Real-time listener for bookings
+  // Redirect to login if not authenticated or not admin
   useEffect(() => {
+    if (!authLoading && (!user || !isAdmin)) {
+      router.replace("/auth/login");
+    }
+  }, [authLoading, user, isAdmin, router]);
+
+  // Real-time listener for bookings (only for verified admin)
+  useEffect(() => {
+    if (authLoading || !user || !isAdmin) return;
+
     setBookingsLoading(true);
     const unsub = subscribeToBookings((data) => {
       setBookings(data);
@@ -77,16 +100,29 @@ export default function AdminDashboard() {
     });
 
     return () => unsub();
-  }, []);
+  }, [authLoading, user, isAdmin]);
 
-  const stats = useMemo(() => computeStatsFromBookings(bookings), [bookings]);
+  const { data: slotSettings } = useQuery({
+    queryKey: ["slot-settings"],
+    queryFn: getSlotSettings,
+  });
+
+  const { data: workshopSettings } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const maxSlotsPerDay = slotSettings?.maxSlotsPerDay || 10;
+
+  const stats = useMemo(
+    () =>
+      computeStatsFromBookings(bookings, {
+        dpAmount: workshopSettings?.dpAmount,
+        servicePrice: workshopSettings?.servicePrice,
+      }),
+    [bookings, workshopSettings?.dpAmount, workshopSettings?.servicePrice]
+  );
   const statsLoading = bookingsLoading;
-
-  // Redirect if not admin
-  if (user && !isAdmin) {
-    router.replace("/dashboard");
-    return null;
-  }
 
   const approveMutation = useMutation({
     mutationFn: (id: string) => updateBooking(id, {
@@ -149,6 +185,14 @@ export default function AdminDashboard() {
     const matchStatus = statusFilter === "all" || b.bookingStatus === statusFilter;
     return matchSearch && matchStatus;
   });
+
+  if (authLoading || !user || !isAdmin) {
+    return (
+      <div className="min-h-screen bg-zinc-950 flex items-center justify-center">
+        <Loader2 className="w-6 h-6 text-orange-400 animate-spin" />
+      </div>
+    );
+  }
 
   const tabs = [
     { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -259,9 +303,9 @@ export default function AdminDashboard() {
                   [1, 2, 3, 4].map((i) => <StatCardSkeleton key={i} />)
                 ) : stats ? (
                   <>
-                    <StatCard label="Booking Hari Ini" value={stats.todayTotal} icon={CalendarDays} color="bg-blue-500/10 text-blue-400" />
-                    <StatCard label="Booking Bulan Ini" value={stats.monthTotal} icon={TrendingUp} color="bg-purple-500/10 text-purple-400" />
                     <StatCard label="Pendapatan DP" value={`Rp${stats.dpRevenue.toLocaleString()}`} icon={DollarSign} color="bg-green-500/10 text-green-400" />
+                    <StatCard label="Total Pendapatan Keseluruhan" value={`Rp${stats.totalRevenue.toLocaleString()}`} icon={DollarSign} color="bg-emerald-500/10 text-emerald-400" />
+                    <StatCard label="Slot Terisi Hari Ini" value={`${stats.todaySlotsFilled}/${maxSlotsPerDay}`} icon={Users} color="bg-orange-500/10 text-orange-400" />
                     <StatCard label="Menunggu Verifikasi" value={stats.pendingCount} icon={Clock} color="bg-yellow-500/10 text-yellow-400" />
                   </>
                 ) : null}
@@ -272,8 +316,8 @@ export default function AdminDashboard() {
                   [1, 2, 3, 4].map((i) => <StatCardSkeleton key={i} />)
                 ) : stats ? (
                   <>
-                    <StatCard label="Slot Terisi Hari Ini" value={`${stats.todaySlotsFilled}/10`} icon={Users} color="bg-orange-500/10 text-orange-400" />
-                    <StatCard label="Slot Kosong" value={stats.todaySlotsEmpty} icon={CheckCircle2} color="bg-emerald-500/10 text-emerald-400" />
+                    <StatCard label="Booking Hari Ini" value={stats.todayTotal} icon={CalendarDays} color="bg-blue-500/10 text-blue-400" />
+                    <StatCard label="Booking Bulan Ini" value={stats.monthTotal} icon={TrendingUp} color="bg-purple-500/10 text-purple-400" />
                     <StatCard label="Booking Selesai" value={stats.completedCount} icon={CheckCircle2} color="bg-green-500/10 text-green-400" />
                     <StatCard label="Booking Cancel" value={stats.cancelledCount} icon={XCircle} color="bg-red-500/10 text-red-400" />
                   </>
@@ -315,9 +359,20 @@ export default function AdminDashboard() {
                           <td className="text-sm">{b.motorType}</td>
                           <td><BookingStatusBadge status={b.bookingStatus} /></td>
                           <td>
-                            <button onClick={() => setSelectedBooking(b)} className="p-1.5 rounded-lg hover:bg-white/5 text-zinc-500 hover:text-white transition-all">
-                              <Eye className="w-4 h-4" />
-                            </button>
+                            <div className="flex items-center gap-1">
+                              <button onClick={() => setSelectedBooking(b)} title="Lihat Detail" className="p-1.5 rounded-lg hover:bg-white/5 text-zinc-500 hover:text-white transition-all">
+                                <Eye className="w-4 h-4" />
+                              </button>
+                              <a
+                                href={getWhatsAppReminderUrl(b.phone, buildWhatsAppReminderMessage(b))}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title="Kirim Reminder WhatsApp"
+                                className="p-1.5 rounded-lg hover:bg-green-500/10 text-green-400 hover:text-green-300 transition-all"
+                              >
+                                <MessageCircle className="w-4 h-4" />
+                              </a>
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -386,7 +441,7 @@ export default function AdminDashboard() {
                             <td>
                               <div>
                                 <p className="font-medium text-white text-sm">{b.customerName}</p>
-                                <a href={`https://wa.me/${b.phone}`} target="_blank" rel="noopener noreferrer" className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1">
+                                <a href={`https://wa.me/${formatWhatsAppNumber(b.phone)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-green-400 hover:text-green-300 flex items-center gap-1">
                                   <Phone className="w-3 h-3" />{b.phone}
                                 </a>
                               </div>
@@ -400,10 +455,19 @@ export default function AdminDashboard() {
                             <td><PaymentStatusBadge status={b.paymentStatus} /></td>
                             <td>
                               <div className="flex items-center gap-1">
-                                <button onClick={() => setSelectedBooking(b)} className="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-all">
+                                <button onClick={() => setSelectedBooking(b)} title="Lihat Detail" className="p-1.5 rounded-lg hover:bg-white/5 text-zinc-400 hover:text-white transition-all">
                                   <Eye className="w-4 h-4" />
                                 </button>
-                                <button onClick={() => setDeleteTarget(b)} className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-all">
+                                <a
+                                  href={getWhatsAppReminderUrl(b.phone, buildWhatsAppReminderMessage(b))}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Kirim Reminder WhatsApp"
+                                  className="p-1.5 rounded-lg hover:bg-green-500/10 text-green-400 hover:text-green-300 transition-all"
+                                >
+                                  <MessageCircle className="w-4 h-4" />
+                                </a>
+                                <button onClick={() => setDeleteTarget(b)} title="Hapus Booking" className="p-1.5 rounded-lg hover:bg-red-500/10 text-zinc-400 hover:text-red-400 transition-all">
                                   <Trash2 className="w-4 h-4" />
                                 </button>
                               </div>
@@ -424,12 +488,7 @@ export default function AdminDashboard() {
           )}
 
           {/* SETTINGS TAB */}
-          {activeTab === "settings" && (
-            <div className="glass-card p-6">
-              <h2 className="font-semibold text-white mb-4">Pengaturan Bengkel</h2>
-              <p className="text-sm text-zinc-500">Pengaturan slot, hari libur, dan konfigurasi lainnya akan tersedia di sini.</p>
-            </div>
-          )}
+          {activeTab === "settings" && <AdminSettings />}
         </div>
       </main>
 
@@ -474,6 +533,32 @@ export default function AdminDashboard() {
                 <img src={selectedBooking.paymentProofUrl} alt="Bukti" className="w-full rounded-xl max-h-48 object-contain bg-zinc-900 border border-white/5" />
               </div>
             )}
+
+            {/* Reminder WhatsApp */}
+            <div className="bg-green-500/5 border border-green-500/20 rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <p className="text-xs font-semibold text-green-400 flex items-center gap-1.5">
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Template Chat Reminder WhatsApp
+                </p>
+                <span className="text-xs text-zinc-500">Bisa diedit sebelum dikirim</span>
+              </div>
+              <textarea
+                value={reminderMessage}
+                onChange={(e) => setReminderMessage(e.target.value)}
+                rows={5}
+                className="input-field w-full text-xs leading-relaxed resize-none"
+              />
+              <a
+                href={getWhatsAppReminderUrl(selectedBooking.phone, reminderMessage)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-all"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Kirim Reminder WhatsApp
+              </a>
+            </div>
 
             {(selectedBooking.bookingStatus === "waiting_verification" || selectedBooking.bookingStatus === "pending_payment") && (
               <div className="flex gap-3 pt-2">

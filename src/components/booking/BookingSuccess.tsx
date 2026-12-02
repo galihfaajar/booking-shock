@@ -2,9 +2,12 @@
 
 import { motion } from "framer-motion";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, CalendarDays, Clock, Bike, Share2, ArrowRight, Download, Phone } from "lucide-react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
+import { getWorkshopSettings } from "@/lib/firestore";
+import { formatWhatsAppNumber } from "@/lib/utils";
 import dayjs from "dayjs";
 import "dayjs/locale/id";
 import type { BookingData } from "@/app/booking/page";
@@ -17,6 +20,14 @@ interface BookingSuccessProps {
 }
 
 export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) {
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const adminWa = formatWhatsAppNumber(workshop?.whatsappNumber || "089691722483");
+  const workshopName = workshop?.workshopName || "Yonz Suspension";
+
   return (
     <div className="min-h-screen bg-zinc-950">
       <Navbar />
@@ -136,7 +147,7 @@ export function BookingSuccess({ bookingId, bookingData }: BookingSuccessProps) 
             className="flex flex-col gap-3"
           >
             <a
-              href={`https://wa.me/6289691722483?text=Halo%20Yonz%20Suspension%2C%20saya%20sudah%20melakukan%20booking%20dengan%20kode%20*${bookingData.bookingNumber || bookingId}*%20atas%20nama%20*${encodeURIComponent(bookingData.customerName)}*%20untuk%20tanggal%20*${encodeURIComponent(dayjs(bookingData.date).format("DD MMMM YYYY"))}*%20jam%20*${encodeURIComponent(bookingData.timeSlot)}*%20motor%20*${encodeURIComponent(bookingData.motorType)}*%2E%0A%0AMohon%20segera%20diverifikasi%20pembayaran%20DP%20saya.%20Terima%20kasih%20%F0%9F%99%8F`}
+              href={`https://wa.me/${adminWa}?text=Halo%20${encodeURIComponent(workshopName)}%2C%20saya%20sudah%20melakukan%20booking%20dengan%20kode%20*${bookingData.bookingNumber || bookingId}*%20atas%20nama%20*${encodeURIComponent(bookingData.customerName)}*%20untuk%20tanggal%20*${encodeURIComponent(dayjs(bookingData.date).format("DD MMMM YYYY"))}*%20jam%20*${encodeURIComponent(bookingData.timeSlot)}*%20motor%20*${encodeURIComponent(bookingData.motorType)}*%2E%0A%0AMohon%20segera%20diverifikasi%20pembayaran%20DP%20saya.%20Terima%20kasih%20%F0%9F%99%8F`}
               target="_blank"
               rel="noopener noreferrer"
               className="btn-primary justify-center py-3.5 bg-green-600 hover:bg-green-700"

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { getBookedSlotsForDate, getHolidays } from "@/lib/firestore";
+import { getBookedSlotsForDate, getHolidays, getSlotSettings, getWorkshopSettings } from "@/lib/firestore";
 import { DEFAULT_TIME_SLOTS } from "@/types";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
@@ -26,6 +26,18 @@ export default function JadwalPage() {
     queryFn: getHolidays,
   });
 
+  const { data: slotSettings } = useQuery({
+    queryKey: ["slot-settings"],
+    queryFn: getSlotSettings,
+  });
+
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const timeSlots = slotSettings?.times?.length ? slotSettings.times : DEFAULT_TIME_SLOTS;
+
   const { data: bookedSlots = [], isLoading: slotsLoading } = useQuery({
     queryKey: ["booked-slots-jadwal", selectedDate],
     queryFn: () => getBookedSlotsForDate(selectedDate!),
@@ -33,6 +45,7 @@ export default function JadwalPage() {
   });
 
   const holidayDates = new Set(holidays.map((h) => h.date));
+  const weeklyHolidays = new Set(workshop?.weeklyHolidays || []);
   const daysInMonth = viewMonth.daysInMonth();
   const startDay = viewMonth.startOf("month").day();
 
@@ -43,7 +56,7 @@ export default function JadwalPage() {
     const d = dayjs(dateStr);
     if (d.isBefore(today, "day")) return "past";
     if (d.isAfter(maxDate, "day")) return "out-of-range";
-    if (holidayDates.has(dateStr)) return "holiday";
+    if (holidayDates.has(dateStr) || weeklyHolidays.has(d.day())) return "holiday";
     return "available";
   };
 
@@ -147,11 +160,11 @@ export default function JadwalPage() {
                   {dayjs(selectedDate).format("dddd, DD MMMM YYYY")}
                 </h3>
                 <p className="text-xs text-zinc-500 mb-4">
-                  {slotsLoading ? "Memuat..." : `${DEFAULT_TIME_SLOTS.length - bookedSlots.length} slot tersedia`}
+                  {slotsLoading ? "Memuat..." : `${Math.max(0, timeSlots.length - bookedSlots.length)} slot tersedia`}
                 </p>
 
                 <div className="space-y-2">
-                  {DEFAULT_TIME_SLOTS.map((slot) => {
+                  {timeSlots.map((slot) => {
                     const isBooked = bookedSlots.includes(slot);
                     return (
                       <div

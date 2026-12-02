@@ -2,6 +2,7 @@
 
 import { useState, useRef } from "react";
 import Image from "next/image";
+import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
 import {
@@ -9,7 +10,7 @@ import {
   Smartphone, Building2, CheckCircle2, X, Download
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createBooking } from "@/lib/firestore";
+import { createBooking, getWorkshopSettings } from "@/lib/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import type { BookingData } from "@/app/booking/page";
 import dayjs from "dayjs";
@@ -45,6 +46,17 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
   const { user } = useAuth();
   const [selectedMethod, setSelectedMethod] = useState<"qris" | "transfer" | "ewallet">("qris");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const dpFormatted = `Rp${(workshop?.dpAmount ?? 50000).toLocaleString("id-ID")}`;
+  const bankName = workshop?.bankName || "BCA";
+  const bankAccountNumber = workshop?.bankAccountNumber || "1234567890";
+  const bankAccountName = workshop?.bankAccountName || "Yonz Suspension";
+  const ewalletNumber = workshop?.whatsappNumber || "089691722483";
 
   const generateBookingNumber = () => {
     const date = dayjs().format("YYMMDD");
@@ -96,7 +108,7 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
         <div className="mb-6">
           <h2 className="font-display text-xl font-bold text-white">Pembayaran DP</h2>
           <p className="text-sm text-zinc-500 mt-1">
-            Bayar DP Rp50.000 untuk mengunci slot booking Anda
+            Bayar DP {dpFormatted} untuk mengunci slot booking Anda
           </p>
         </div>
 
@@ -180,7 +192,7 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
                 </div>
                 <div>
                   <p className="text-xs text-zinc-500">Nominal DP</p>
-                  <p className="text-orange-400 font-bold">Rp50.000</p>
+                  <p className="text-orange-400 font-bold">{dpFormatted}</p>
                 </div>
                 <a
                   href="/images/qris.jpg"
@@ -197,19 +209,19 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Bank</span>
-                <span className="text-white font-mono font-semibold">BCA</span>
+                <span className="text-white font-mono font-semibold">{bankName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">No. Rekening</span>
-                <span className="text-white font-mono font-semibold">1234567890</span>
+                <span className="text-white font-mono font-semibold">{bankAccountNumber}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Atas Nama</span>
-                <span className="text-white font-semibold">Yonz Suspension</span>
+                <span className="text-white font-semibold">{bankAccountName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Jumlah</span>
-                <span className="text-orange-400 font-bold">Rp50.000</span>
+                <span className="text-orange-400 font-bold">{dpFormatted}</span>
               </div>
             </div>
           )}
@@ -217,15 +229,15 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
             <div className="space-y-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Nomor</span>
-                <span className="text-white font-mono font-semibold">089691722483</span>
+                <span className="text-white font-mono font-semibold">{ewalletNumber}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Atas Nama</span>
-                <span className="text-white font-semibold">Yonz Suspension</span>
+                <span className="text-white font-semibold">{bankAccountName}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Jumlah</span>
-                <span className="text-orange-400 font-bold">Rp50.000</span>
+                <span className="text-orange-400 font-bold">{dpFormatted}</span>
               </div>
             </div>
           )}

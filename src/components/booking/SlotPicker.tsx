@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { getBookedSlotsForDate } from "@/lib/firestore";
+import { getBookedSlotsForDate, getSlotSettings } from "@/lib/firestore";
 import { DEFAULT_TIME_SLOTS } from "@/types";
 import { Clock, ArrowLeft, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import dayjs from "dayjs";
@@ -19,13 +19,20 @@ interface SlotPickerProps {
 }
 
 export function SlotPicker({ date, selectedSlot, onSelect, onBack }: SlotPickerProps) {
+  const { data: slotSettings } = useQuery({
+    queryKey: ["slot-settings"],
+    queryFn: getSlotSettings,
+  });
+
+  const timeSlots = slotSettings?.times?.length ? slotSettings.times : DEFAULT_TIME_SLOTS;
+
   const { data: bookedSlots = [], isLoading } = useQuery({
     queryKey: ["booked-slots", date],
     queryFn: () => getBookedSlotsForDate(date),
     staleTime: 30000,
   });
 
-  const availableCount = DEFAULT_TIME_SLOTS.length - bookedSlots.length;
+  const availableCount = Math.max(0, timeSlots.length - bookedSlots.length);
 
   return (
     <div className="glass-card p-6 sm:p-8">
@@ -61,7 +68,7 @@ export function SlotPicker({ date, selectedSlot, onSelect, onBack }: SlotPickerP
           <span className="text-sm font-medium">
             {availableCount === 0
               ? "Semua slot penuh untuk hari ini"
-              : `${availableCount} slot tersisa dari ${DEFAULT_TIME_SLOTS.length}`}
+              : `${availableCount} slot tersisa dari ${timeSlots.length}`}
           </span>
         </div>
       )}
@@ -73,7 +80,7 @@ export function SlotPicker({ date, selectedSlot, onSelect, onBack }: SlotPickerP
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {DEFAULT_TIME_SLOTS.map((slot, i) => {
+          {timeSlots.map((slot, i) => {
             const isBooked = bookedSlots.includes(slot);
             const isSelected = slot === selectedSlot;
 

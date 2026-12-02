@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { motion } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { getHolidays } from "@/lib/firestore";
+import { getHolidays, getWorkshopSettings } from "@/lib/firestore";
 import { ChevronLeft, ChevronRight, CalendarDays, AlertCircle } from "lucide-react";
 import dayjs from "dayjs";
 import "dayjs/locale/id";
@@ -28,7 +28,13 @@ export function BookingCalendar({ selectedDate, onSelect }: BookingCalendarProps
     queryFn: getHolidays,
   });
 
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
   const holidayDates = new Set(holidays.map((h) => h.date));
+  const weeklyHolidays = new Set(workshop?.weeklyHolidays || []);
 
   const startDay = viewMonth.startOf("month").day(); // 0=Sun
   const daysInMonth = viewMonth.daysInMonth();
@@ -40,7 +46,7 @@ export function BookingCalendar({ selectedDate, onSelect }: BookingCalendarProps
     const d = dayjs(dateStr);
     if (d.isBefore(today, "day")) return "past";
     if (d.isAfter(maxDate, "day")) return "out-of-range";
-    if (holidayDates.has(dateStr)) return "holiday";
+    if (holidayDates.has(dateStr) || weeklyHolidays.has(d.day())) return "holiday";
     return "available";
   };
 

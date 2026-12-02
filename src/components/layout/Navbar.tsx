@@ -129,17 +129,9 @@ export default function Navbar() {
               </AnimatePresence>
             </div>
           ) : (
-            <>
-              <Link
-                href="/auth/login"
-                className="px-4 py-2 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition-all"
-              >
-                Masuk
-              </Link>
-              <Link href="/booking" className="btn-primary text-sm py-2">
-                Booking Sekarang
-              </Link>
-            </>
+            <Link href="/booking" className="btn-primary text-sm py-2">
+              Booking Sekarang
+            </Link>
           )}
         </div>
 
@@ -208,22 +200,13 @@ export default function Navbar() {
                     </button>
                   </>
                 ) : (
-                  <>
-                    <Link
-                      href="/auth/login"
-                      onClick={() => setMenuOpen(false)}
-                      className="btn-secondary w-full justify-center"
-                    >
-                      Masuk
-                    </Link>
-                    <Link
-                      href="/booking"
-                      onClick={() => setMenuOpen(false)}
-                      className="btn-primary w-full justify-center"
-                    >
-                      Booking Sekarang
-                    </Link>
-                  </>
+                  <Link
+                    href="/booking"
+                    onClick={() => setMenuOpen(false)}
+                    className="btn-primary w-full justify-center"
+                  >
+                    Booking Sekarang
+                  </Link>
                 )}
               </div>
             </nav>

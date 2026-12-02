@@ -23,6 +23,7 @@ import {
   Slot,
   Holiday,
   SlotSettings,
+  WorkshopSettings,
 } from "@/types";
 import dayjs from "dayjs";
 
@@ -58,7 +59,13 @@ export function subscribeToBookings(callback: (bookings: Booking[]) => void) {
   );
 }
 
-export function computeStatsFromBookings(bookings: Booking[]) {
+export function computeStatsFromBookings(
+  bookings: Booking[],
+  options?: { dpAmount?: number; servicePrice?: number }
+) {
+  const dpAmount = options?.dpAmount ?? 50000;
+  const servicePrice = options?.servicePrice ?? 150000;
+
   const today = dayjs().format("YYYY-MM-DD");
   const weekStart = dayjs().startOf("week").format("YYYY-MM-DD");
   const monthStart = dayjs().startOf("month").format("YYYY-MM-DD");
@@ -74,19 +81,20 @@ export function computeStatsFromBookings(bookings: Booking[]) {
   const completedBookings = bookings.filter((b) => b.bookingStatus === "completed");
   const cancelledBookings = bookings.filter((b) => b.bookingStatus === "cancelled");
 
-  const dpRevenue = confirmedBookings.length * 50000 + completedBookings.length * 50000;
+  const dpRevenue = confirmedBookings.length * dpAmount + completedBookings.length * dpAmount;
+  const totalRevenue = completedBookings.length * servicePrice;
 
   return {
     todayTotal: todayBookings.length,
     weekTotal: weekBookings.length,
     monthTotal: monthBookings.length,
     dpRevenue,
+    totalRevenue,
     confirmedCount: confirmedBookings.length,
     pendingCount: pendingBookings.length,
     completedCount: completedBookings.length,
     cancelledCount: cancelledBookings.length,
     todaySlotsFilled: todayBookings.filter((b) => b.bookingStatus !== "cancelled").length,
-    todaySlotsEmpty: 10 - todayBookings.filter((b) => b.bookingStatus !== "cancelled").length,
   };
 }
 
@@ -226,45 +234,23 @@ export async function updateSlotSettings(data: SlotSettings): Promise<void> {
   await setDoc(doc(db, "settings", "slots"), data);
 }
 
+export async function getWorkshopSettings(): Promise<WorkshopSettings | null> {
+  const docRef = doc(db, "settings", "workshop");
+  const snap = await getDoc(docRef);
+  if (!snap.exists()) return null;
+  return snap.data() as WorkshopSettings;
+}
+
+export async function updateWorkshopSettings(data: WorkshopSettings): Promise<void> {
+  await setDoc(doc(db, "settings", "workshop"), data);
+}
+
 // =================== DASHBOARD STATS ===================
 export async function getDashboardStats() {
-  const today = dayjs().format("YYYY-MM-DD");
-  const weekStart = dayjs().startOf("week").format("YYYY-MM-DD");
-  const monthStart = dayjs().startOf("month").format("YYYY-MM-DD");
-
   const allBookings = await getDocs(
     query(collection(db, "bookings"), orderBy("createdAt", "desc"))
   );
 
   const bookings = allBookings.docs.map((d) => ({ id: d.id, ...d.data() } as Booking));
-
-  const todayBookings = bookings.filter((b) => b.date === today);
-  const weekBookings = bookings.filter((b) => b.date >= weekStart);
-  const monthBookings = bookings.filter((b) => b.date >= monthStart);
-
-  const confirmedBookings = bookings.filter((b) => b.bookingStatus === "confirmed");
-  const pendingBookings = bookings.filter(
-    (b) => b.bookingStatus === "pending_payment" || b.bookingStatus === "waiting_verification"
-  );
-  const completedBookings = bookings.filter((b) => b.bookingStatus === "completed");
-  const cancelledBookings = bookings.filter((b) => b.bookingStatus === "cancelled");
-
-  const dpRevenue = confirmedBookings.length * 50000 + completedBookings.length * 50000;
-
-  return {
-    todayTotal: todayBookings.length,
-    weekTotal: weekBookings.length,
-    monthTotal: monthBookings.length,
-    dpRevenue,
-    confirmedCount: confirmedBookings.length,
-    pendingCount: pendingBookings.length,
-    completedCount: completedBookings.length,
-    cancelledCount: cancelledBookings.length,
-    todaySlotsFilled: todayBookings.filter(
-      (b) => b.bookingStatus !== "cancelled"
-    ).length,
-    todaySlotsEmpty: 10 - todayBookings.filter(
-      (b) => b.bookingStatus !== "cancelled"
-    ).length,
-  };
+  return computeStatsFromBookings(bookings);
 }

@@ -56,6 +56,19 @@ export interface SlotSettings {
   maxSlotsPerDay: number;
 }
 
+export interface WorkshopSettings {
+  workshopName: string;
+  whatsappNumber: string;
+  dpAmount: number;
+  servicePrice: number;
+  bankName: string;
+  bankAccountNumber: string;
+  bankAccountName: string;
+  operatingDays: string;
+  operatingHours: string;
+  weeklyHolidays?: number[]; // 0=Minggu, 1=Senin, ..., 5=Jumat, 6=Sabtu
+}
+
 export interface User {
   uid: string;
   email: string;
