@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, Suspense } from "react";
+import { useSearchParams } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -43,11 +44,27 @@ export interface BookingData {
   paymentProof?: File;
 }
 
-export default function BookingPage() {
-  const [currentStep, setCurrentStep] = useState(1);
-  const [bookingData, setBookingData] = useState<Partial<BookingData>>({});
+function BookingPageContent() {
+  const searchParams = useSearchParams();
+  const initialDateParam = searchParams.get("date");
+  const isValidInitialDate =
+    !!initialDateParam &&
+    dayjs(initialDateParam, "YYYY-MM-DD", true).isValid() &&
+    !dayjs(initialDateParam).isBefore(dayjs(), "day");
+
+  const [currentStep, setCurrentStep] = useState(isValidInitialDate ? 2 : 1);
+  const [bookingData, setBookingData] = useState<Partial<BookingData>>(
+    isValidInitialDate ? { date: initialDateParam! } : {}
+  );
   const [bookingId, setBookingId] = useState<string | null>(null);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  useEffect(() => {
+    if (isValidInitialDate && initialDateParam) {
+      setBookingData((p) => ({ ...p, date: initialDateParam }));
+      setCurrentStep(2);
+    }
+  }, [initialDateParam, isValidInitialDate]);
 
   const goNext = () => setCurrentStep((s) => Math.min(s + 1, 4));
   const goPrev = () => setCurrentStep((s) => Math.max(s - 1, 1));
@@ -189,5 +206,13 @@ export default function BookingPage() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function BookingPage() {
+  return (
+    <Suspense>
+      <BookingPageContent />
+    </Suspense>
   );
 }

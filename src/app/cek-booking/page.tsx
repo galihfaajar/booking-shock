@@ -2,15 +2,18 @@
 
 import { useState, useEffect, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
+import { useQuery } from "@tanstack/react-query";
 import { motion, AnimatePresence } from "framer-motion";
 import { collection, query, where, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { getWorkshopSettings } from "@/lib/firestore";
+import { formatWhatsAppNumber } from "@/lib/utils";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/ui/Badge";
 import {
   Search, Loader2, CalendarDays, Clock, Bike, Hash,
-  User, Phone, AlertCircle, CheckCircle2, Zap
+  User, Phone, AlertCircle, CheckCircle2, Zap, MessageCircle
 } from "lucide-react";
 import dayjs from "dayjs";
 import "dayjs/locale/id";
@@ -26,6 +29,14 @@ function CekBookingContent() {
   const [error, setError] = useState<string | null>(null);
   const [searched, setSearched] = useState(false);
   const [unsubscribe, setUnsubscribe] = useState<(() => void) | null>(null);
+
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const adminWa = formatWhatsAppNumber(workshop?.whatsappNumber || "089691722483");
+  const workshopName = workshop?.workshopName || "Yonz Suspension";
 
   useEffect(() => {
     const kodeParam = searchParams.get("kode");
@@ -292,6 +303,19 @@ function CekBookingContent() {
                   </p>
                 </div>
               )}
+
+              {/* Hubungi Admin / Reschedule via WhatsApp */}
+              <a
+                href={`https://wa.me/${adminWa}?text=${encodeURIComponent(
+                  `Halo ${workshopName}, saya ingin menanyakan / mengajukan perubahan jadwal untuk booking kode *${booking.bookingNumber || booking.id}* atas nama *${booking.customerName}* (${dayjs(booking.date).format("DD MMMM YYYY")}, ${booking.timeSlot}).`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-xl bg-green-600 hover:bg-green-700 text-white text-sm font-semibold transition-all"
+              >
+                <MessageCircle className="w-4 h-4" />
+                Hubungi Admin / Reschedule via WhatsApp
+              </a>
             </motion.div>
           )}
         </AnimatePresence>

@@ -53,7 +53,7 @@ export default function Footer() {
                 <Phone className="w-4 h-4" />
               </a>
               <a
-                href="https://maps.google.com"
+                href="https://maps.app.goo.gl/gpFdmZq8FhZz97rF9?g_st=ic"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2.5 rounded-xl bg-white/5 border border-white/10 text-zinc-400 hover:text-orange-400 hover:border-orange-500/30 transition-all"
@@ -104,7 +104,7 @@ export default function Footer() {
                   <p className="text-xs font-medium text-white">Lokasi Bengkel</p>
                   <p className="text-xs text-zinc-500">Bengkel Pak Yono</p>
                   <a
-                    href="https://maps.google.com"
+                    href="https://maps.app.goo.gl/gpFdmZq8FhZz97rF9?g_st=ic"
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-xs text-orange-400 hover:text-orange-300 transition-colors"
@@ -133,7 +133,7 @@ export default function Footer() {
 
         <div className="mt-12 pt-8 border-t border-white/5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <p className="text-xs text-zinc-600">
-            © 2025 YonzSuspension. All rights reserved.
+            © 2026 {workshopName}. All rights reserved.
           </p>
           <div className="flex items-center gap-4">
             <span className="text-xs text-zinc-600">Follow us:</span>

@@ -484,7 +484,11 @@ export default function AdminDashboard() {
 
           {/* CALENDAR TAB */}
           {activeTab === "calendar" && (
-            <AdminCalendar bookings={bookings} />
+            <AdminCalendar
+              bookings={bookings}
+              maxSlotsPerDay={maxSlotsPerDay}
+              onSelectBooking={setSelectedBooking}
+            />
           )}
 
           {/* SETTINGS TAB */}
@@ -626,77 +630,137 @@ export default function AdminDashboard() {
   );
 }
 
-function AdminCalendar({ bookings }: { bookings: Booking[] }) {
+function AdminCalendar({
+  bookings,
+  maxSlotsPerDay,
+  onSelectBooking,
+}: {
+  bookings: Booking[];
+  maxSlotsPerDay: number;
+  onSelectBooking: (booking: Booking) => void;
+}) {
   const today = dayjs();
   const [viewMonth, setViewMonth] = useState(today.startOf("month"));
+  const [selectedDate, setSelectedDate] = useState<string>(today.format("YYYY-MM-DD"));
 
   const getDateBookings = (dateStr: string) =>
     bookings.filter((b) => b.date === dateStr && b.bookingStatus !== "cancelled");
 
   const daysInMonth = viewMonth.daysInMonth();
   const startDay = viewMonth.startOf("month").day();
+  const selectedDayBookings = getDateBookings(selectedDate);
 
   return (
-    <div className="glass-card p-6">
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="font-semibold text-white">Kalender Booking</h2>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setViewMonth((m) => m.subtract(1, "month"))} className="p-2 rounded-lg bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
-            ←
-          </button>
-          <span className="text-sm font-semibold text-white min-w-[140px] text-center capitalize">
-            {viewMonth.format("MMMM YYYY")}
-          </span>
-          <button onClick={() => setViewMonth((m) => m.add(1, "month"))} className="p-2 rounded-lg bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
-            →
-          </button>
+    <div className="space-y-6">
+      <div className="glass-card p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="font-semibold text-white">Kalender Booking</h2>
+          <div className="flex items-center gap-2">
+            <button onClick={() => setViewMonth((m) => m.subtract(1, "month"))} className="p-2 rounded-lg bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
+              ←
+            </button>
+            <span className="text-sm font-semibold text-white min-w-[140px] text-center capitalize">
+              {viewMonth.format("MMMM YYYY")}
+            </span>
+            <button onClick={() => setViewMonth((m) => m.add(1, "month"))} className="p-2 rounded-lg bg-white/5 border border-white/10 text-white hover:bg-white/10 transition-all">
+              →
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-7 mb-2">
+          {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((d) => (
+            <div key={d} className="text-center text-xs font-semibold text-zinc-600 py-2">{d}</div>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-7 gap-1">
+          {Array.from({ length: startDay }).map((_, i) => <div key={`e-${i}`} />)}
+          {Array.from({ length: daysInMonth }).map((_, i) => {
+            const dayNum = i + 1;
+            const dateStr = viewMonth.date(dayNum).format("YYYY-MM-DD");
+            const dayBookings = getDateBookings(dateStr);
+            const count = dayBookings.length;
+            const isToday = dateStr === today.format("YYYY-MM-DD");
+            const isSelected = dateStr === selectedDate;
+
+            const dotColor =
+              count === 0
+                ? ""
+                : count >= Math.ceil(maxSlotsPerDay * 0.8)
+                ? "bg-red-500"
+                : count >= Math.ceil(maxSlotsPerDay * 0.5)
+                ? "bg-yellow-500"
+                : "bg-green-500";
+
+            return (
+              <button
+                type="button"
+                key={dayNum}
+                onClick={() => setSelectedDate(dateStr)}
+                className={cn(
+                  "relative min-h-[60px] rounded-xl p-1.5 border transition-all text-left",
+                  isSelected
+                    ? "border-orange-500 bg-orange-500/10"
+                    : isToday
+                    ? "border-orange-500/40 bg-orange-500/5"
+                    : "border-white/5 hover:border-white/10"
+                )}
+              >
+                <span className={cn("text-xs font-medium", isSelected || isToday ? "text-orange-400" : "text-zinc-400")}>
+                  {dayNum}
+                </span>
+                {count > 0 && (
+                  <div className="mt-1">
+                    <div className={cn("text-xs px-1.5 py-0.5 rounded-md font-semibold text-white", dotColor)}>
+                      {count}/{maxSlotsPerDay}
+                    </div>
+                  </div>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-4 text-xs text-zinc-500">
+          <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-500" /> Longgar</div>
+          <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-yellow-500" /> Sedang</div>
+          <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-500" /> Hampir / Penuh</div>
         </div>
       </div>
 
-      <div className="grid grid-cols-7 mb-2">
-        {["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"].map((d) => (
-          <div key={d} className="text-center text-xs font-semibold text-zinc-600 py-2">{d}</div>
-        ))}
-      </div>
+      {/* Selected Date Bookings List */}
+      <div className="glass-card p-6">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="font-semibold text-white capitalize">
+            Jadwal {dayjs(selectedDate).format("dddd, DD MMMM YYYY")}
+          </h3>
+          <span className="text-xs text-zinc-500">
+            {selectedDayBookings.length}/{maxSlotsPerDay} slot terisi
+          </span>
+        </div>
 
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: startDay }).map((_, i) => <div key={`e-${i}`} />)}
-        {Array.from({ length: daysInMonth }).map((_, i) => {
-          const dayNum = i + 1;
-          const dateStr = viewMonth.date(dayNum).format("YYYY-MM-DD");
-          const dayBookings = getDateBookings(dateStr);
-          const count = dayBookings.length;
-          const isToday = dateStr === today.format("YYYY-MM-DD");
-
-          const dotColor = count === 0 ? "" : count >= 8 ? "bg-red-500" : count >= 5 ? "bg-yellow-500" : "bg-green-500";
-
-          return (
-            <div
-              key={dayNum}
-              className={cn(
-                "relative min-h-[60px] rounded-xl p-1.5 border transition-all",
-                isToday ? "border-orange-500/40 bg-orange-500/5" : "border-white/5 hover:border-white/10"
-              )}
-            >
-              <span className={cn("text-xs font-medium", isToday ? "text-orange-400" : "text-zinc-400")}>
-                {dayNum}
-              </span>
-              {count > 0 && (
-                <div className="mt-1">
-                  <div className={cn("text-xs px-1.5 py-0.5 rounded-md font-semibold text-white", dotColor)}>
-                    {count}/10
-                  </div>
+        {selectedDayBookings.length === 0 ? (
+          <p className="text-sm text-zinc-500">Tidak ada booking aktif pada tanggal ini.</p>
+        ) : (
+          <div className="space-y-2.5">
+            {selectedDayBookings.map((b) => (
+              <div
+                key={b.id}
+                onClick={() => onSelectBooking(b)}
+                className="flex items-center justify-between p-3.5 rounded-xl bg-white/3 border border-white/10 hover:border-orange-500/30 cursor-pointer transition-all"
+              >
+                <div>
+                  <p className="text-sm font-medium text-white">
+                    {b.customerName} <span className="text-zinc-500 font-normal">· {b.motorType}</span>
+                  </p>
+                  <p className="text-xs text-zinc-500 mt-0.5">{b.timeSlot}</p>
                 </div>
-              )}
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="mt-4 flex gap-4 text-xs text-zinc-500">
-        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-green-500" /> 1-4 Booking</div>
-        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-yellow-500" /> 5-7 Booking</div>
-        <div className="flex items-center gap-1.5"><span className="w-3 h-3 rounded bg-red-500" /> 8-10 Booking</div>
+                <BookingStatusBadge status={b.bookingStatus} />
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );

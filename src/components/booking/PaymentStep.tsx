@@ -10,7 +10,7 @@ import {
   Smartphone, Building2, CheckCircle2, X, Download
 } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { createBooking, getWorkshopSettings } from "@/lib/firestore";
+import { createBooking, getWorkshopSettings, checkSlotAvailability } from "@/lib/firestore";
 import { useAuth } from "@/contexts/AuthContext";
 import type { BookingData } from "@/app/booking/page";
 import dayjs from "dayjs";
@@ -67,6 +67,15 @@ export function PaymentStep({ bookingData, onSuccess, onBack }: PaymentStepProps
   const handleSubmit = async () => {
     setIsSubmitting(true);
     try {
+      const isAvailable = await checkSlotAvailability(
+        bookingData.date || "",
+        bookingData.timeSlot || ""
+      );
+      if (!isAvailable) {
+        toast.error("Maaf, slot jam ini baru saja dipesan orang lain. Silakan pilih jam lain.");
+        return;
+      }
+
       const bookingNumber = generateBookingNumber();
       const bookingId = await createBooking({
         userId: user?.uid,

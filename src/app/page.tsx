@@ -2,7 +2,10 @@
 
 import { useRef } from "react";
 import Link from "next/link";
+import { useQuery } from "@tanstack/react-query";
 import { motion, useScroll, useTransform } from "framer-motion";
+import { getSlotSettings, getWorkshopSettings } from "@/lib/firestore";
+import { formatWhatsAppNumber } from "@/lib/utils";
 import {
   ArrowRight,
   CheckCircle2,
@@ -59,6 +62,21 @@ export default function HomePage() {
   const { scrollYProgress } = useScroll({ target: heroRef });
   const heroY = useTransform(scrollYProgress, [0, 1], [0, 100]);
   const heroOpacity = useTransform(scrollYProgress, [0, 0.6], [1, 0]);
+
+  const { data: slotSettings } = useQuery({
+    queryKey: ["slot-settings"],
+    queryFn: getSlotSettings,
+  });
+
+  const { data: workshop } = useQuery({
+    queryKey: ["workshop-settings"],
+    queryFn: getWorkshopSettings,
+  });
+
+  const maxSlotsPerDay = slotSettings?.maxSlotsPerDay || 10;
+  const dpFormatted = `Rp${(workshop?.dpAmount ?? 50000).toLocaleString("id-ID")}`;
+  const adminWa = formatWhatsAppNumber(workshop?.whatsappNumber || "089691722483");
+  const workshopName = workshop?.workshopName || "Yonz Suspension";
 
   return (
     <div className="min-h-screen bg-zinc-950 animated-gradient">
@@ -155,7 +173,7 @@ export default function HomePage() {
           >
             {[
               { label: "Customer Puas", value: "500+" },
-              { label: "Slot Per Hari", value: "10" },
+              { label: "Slot Per Hari", value: String(maxSlotsPerDay) },
               { label: "Rating Pelanggan", value: "4.9★" },
               { label: "Tahun Pengalaman", value: "8+" },
             ].map((stat) => (
@@ -206,13 +224,13 @@ export default function HomePage() {
                 step: "01",
                 icon: <CalendarDays className="w-6 h-6" />,
                 title: "Pilih Jadwal",
-                desc: "Pilih tanggal dan jam yang tersedia. Maksimal 30 hari ke depan dengan 10 slot per hari.",
+                desc: `Pilih tanggal dan jam yang tersedia. Maksimal 30 hari ke depan dengan ${maxSlotsPerDay} slot per hari.`,
               },
               {
                 step: "02",
                 icon: <CreditCard className="w-6 h-6" />,
                 title: "Bayar DP",
-                desc: "Bayar DP Rp50.000 via QRIS, Transfer Bank, atau E-Wallet untuk mengunci slot Anda.",
+                desc: `Bayar DP ${dpFormatted} via QRIS, Transfer Bank, atau E-Wallet untuk mengunci slot Anda.`,
               },
               {
                 step: "03",
@@ -280,12 +298,12 @@ export default function HomePage() {
                   {
                     icon: <Clock className="w-5 h-5" />,
                     title: "Slot Terbatas, Anti Overload",
-                    desc: "Hanya 10 slot per hari, dijamin mekanik fokus melayani Anda tanpa terburu-buru.",
+                    desc: `Hanya ${maxSlotsPerDay} slot per hari, dijamin mekanik fokus melayani Anda tanpa terburu-buru.`,
                   },
                   {
                     icon: <Shield className="w-5 h-5" />,
                     title: "Booking Aman dengan DP",
-                    desc: "DP Rp50.000 menjamin slot Anda tidak diambil orang lain dan customer serius.",
+                    desc: `DP ${dpFormatted} menjamin slot Anda tidak diambil orang lain dan customer serius.`,
                   },
                   {
                     icon: <CalendarDays className="w-5 h-5" />,
@@ -478,7 +496,7 @@ export default function HomePage() {
                 Siap Booking Sekarang?
               </h2>
               <p className="text-zinc-400 mb-8 max-w-lg mx-auto">
-                Slot terbatas hanya 10 per hari. Jangan sampai kehabisan — amankan jadwal servis motor Anda sekarang.
+                Slot terbatas hanya {maxSlotsPerDay} per hari. Jangan sampai kehabisan — amankan jadwal servis motor Anda sekarang.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
                 <Link href="/booking" className="btn-primary text-base px-8 py-4 group">
@@ -486,7 +504,7 @@ export default function HomePage() {
                   <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                 </Link>
                 <a
-                  href="https://wa.me/6289691722483?text=Halo%20Yonz%20Suspension%2C%20saya%20ingin%20bertanya%20tentang%20jadwal%20servis%20shockbreaker."
+                  href={`https://wa.me/${adminWa}?text=${encodeURIComponent(`Halo ${workshopName}, saya ingin bertanya tentang jadwal servis shockbreaker.`)}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="btn-secondary text-base px-8 py-4"
