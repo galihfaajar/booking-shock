@@ -73,6 +73,7 @@ export default function AdminDashboard() {
   const [isRescheduling, setIsRescheduling] = useState(false);
   const [rescheduleDate, setRescheduleDate] = useState("");
   const [rescheduleTimeSlot, setRescheduleTimeSlot] = useState("");
+  const [cancelTarget, setCancelTarget] = useState<Booking | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -152,6 +153,7 @@ export default function AdminDashboard() {
     }),
     onSuccess: () => {
       toast.error("Booking ditolak/dibatalkan.");
+      setCancelTarget(null);
       setSelectedBooking(null);
     },
     onError: (err: any) => {
@@ -704,7 +706,7 @@ export default function AdminDashboard() {
                   Approve / Dikonfirmasi
                 </button>
                 <button
-                  onClick={() => rejectMutation.mutate(selectedBooking.id)}
+                  onClick={() => setCancelTarget(selectedBooking)}
                   disabled={rejectMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-sm font-semibold transition-all"
                 >
@@ -725,7 +727,7 @@ export default function AdminDashboard() {
                   Tandai Selesai Servis
                 </button>
                 <button
-                  onClick={() => rejectMutation.mutate(selectedBooking.id)}
+                  onClick={() => setCancelTarget(selectedBooking)}
                   disabled={rejectMutation.isPending}
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 hover:bg-red-500/20 text-sm font-semibold transition-all"
                 >
@@ -736,6 +738,39 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
+      </Modal>
+
+      {/* Cancel Confirm Modal */}
+      <Modal isOpen={!!cancelTarget} onClose={() => setCancelTarget(null)} title="Konfirmasi Pembatalan" size="sm">
+        <div className="space-y-4">
+          <p className="text-sm text-zinc-300">
+            Anda yakin membatalkan booking ini?
+            {cancelTarget && (
+              <span className="block text-xs text-zinc-500 mt-1.5">
+                Customer: <strong className="text-white">{cancelTarget.customerName}</strong> ({cancelTarget.bookingNumber || cancelTarget.date})
+              </span>
+            )}
+          </p>
+          <div className="flex gap-3">
+            <button
+              type="button"
+              onClick={() => setCancelTarget(null)}
+              disabled={rejectMutation.isPending}
+              className="btn-secondary flex-1 justify-center"
+            >
+              Tidak
+            </button>
+            <button
+              type="button"
+              onClick={() => cancelTarget && rejectMutation.mutate(cancelTarget.id)}
+              disabled={rejectMutation.isPending}
+              className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-red-500 text-white text-sm font-semibold hover:bg-red-600 transition-all disabled:opacity-50"
+            >
+              {rejectMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+              Ya
+            </button>
+          </div>
+        </div>
       </Modal>
 
       {/* Delete Confirm Modal */}
