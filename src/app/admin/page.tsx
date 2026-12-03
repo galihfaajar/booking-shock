@@ -8,7 +8,7 @@ import { useRouter } from "next/navigation";
 import {
   getBookings, getDashboardStats, updateBooking, deleteBooking,
   subscribeToBookings, computeStatsFromBookings,
-  getSlotSettings, getWorkshopSettings,
+  getSlotSettings, getWorkshopSettings, checkSlotAvailability,
 } from "@/lib/firestore";
 import { BookingStatusBadge, PaymentStatusBadge } from "@/components/ui/Badge";
 import { StatCardSkeleton, TableSkeleton } from "@/components/ui/Skeleton";
@@ -31,7 +31,7 @@ import {
   buildWhatsAppReminderMessage,
   getWhatsAppReminderUrl,
 } from "@/lib/utils";
-import type { Booking, BookingStatus } from "@/types";
+import { DEFAULT_TIME_SLOTS, type Booking, type BookingStatus } from "@/types";
 
 dayjs.locale("id");
 
@@ -70,12 +70,18 @@ export default function AdminDashboard() {
   const [statusFilter, setStatusFilter] = useState<BookingStatus | "all">("all");
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [reminderMessage, setReminderMessage] = useState("");
+  const [isRescheduling, setIsRescheduling] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState("");
+  const [rescheduleTimeSlot, setRescheduleTimeSlot] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<Booking | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
     if (selectedBooking) {
       setReminderMessage(buildWhatsAppReminderMessage(selectedBooking));
+      setRescheduleDate(selectedBooking.date);
+      setRescheduleTimeSlot(selectedBooking.timeSlot);
+      setIsRescheduling(false);
     }
   }, [selectedBooking]);
 
@@ -113,6 +119,7 @@ export default function AdminDashboard() {
   });
 
   const maxSlotsPerDay = slotSettings?.maxSlotsPerDay || 10;
+  const timeSlots = slotSettings?.times?.length ? slotSettings.times : DEFAULT_TIME_SLOTS;
 
   const stats = useMemo(
     () =>
@@ -162,6 +169,40 @@ export default function AdminDashboard() {
     },
     onError: (err: any) => {
       toast.error(`Gagal mengupdate booking: ${err?.message || "Izin ditolak"}`);
+    },
+  });
+
+  const rescheduleMutation = useMutation({
+    mutationFn: async ({
+      booking,
+      date,
+      timeSlot,
+    }: {
+      booking: Booking;
+      date: string;
+      timeSlot: string;
+    }) => {
+      const isChanged = date !== booking.date || timeSlot !== booking.timeSlot;
+      if (isChanged) {
+        const available = await checkSlotAvailability(date, timeSlot);
+        if (!available) {
+          throw new Error("Slot tanggal & jam tersebut sudah terisi booking lain.");
+        }
+      }
+      await updateBooking(booking.id, {
+        date,
+        timeSlot,
+        bookingStatus: "rescheduled",
+      });
+      return { ...booking, date, timeSlot, bookingStatus: "rescheduled" as BookingStatus };
+    },
+    onSuccess: (updatedBooking) => {
+      toast.success("Jadwal booking berhasil di-reschedule!");
+      setSelectedBooking(updatedBooking);
+      setIsRescheduling(false);
+    },
+    onError: (err: any) => {
+      toast.error(err?.message || "Gagal melakukan reschedule.");
     },
   });
 
@@ -564,6 +605,94 @@ export default function AdminDashboard() {
               </a>
             </div>
 
+            {/* Reschedule Section */}
+            {selectedBooking.bookingStatus !== "completed" &&
+              selectedBooking.bookingStatus !== "cancelled" && (
+                <div className="space-y-3">
+                  {!isRescheduling ? (
+                    <button
+                      type="button"
+                      onClick={() => setIsRescheduling(true)}
+                      className="w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-purple-500/10 border border-purple-500/20 text-purple-300 hover:bg-purple-500/20 text-sm font-semibold transition-all"
+                    >
+                      <RefreshCw className="w-4 h-4" />
+                      Reschedule Jadwal
+                    </button>
+                  ) : (
+                    <div className="bg-purple-500/5 border border-purple-500/20 rounded-xl p-4 space-y-3">
+                      <p className="text-xs font-semibold text-purple-300 flex items-center gap-1.5">
+                        <RefreshCw className="w-3.5 h-3.5" />
+                        Ubah Jadwal Servis (Reschedule)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                          <label className="block text-xs text-zinc-400 mb-1">Tanggal Baru</label>
+                          <input
+                            type="date"
+                            value={rescheduleDate}
+                            onChange={(e) => setRescheduleDate(e.target.value)}
+                            className="input-field text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs text-zinc-400 mb-1">Jam Baru</label>
+                          <select
+                            value={rescheduleTimeSlot}
+                            onChange={(e) => setRescheduleTimeSlot(e.target.value)}
+                            className="input-field text-sm"
+                          >
+                            {timeSlots.map((slot) => {
+                              const isTaken = bookings.some(
+                                (b) =>
+                                  b.id !== selectedBooking.id &&
+                                  b.date === rescheduleDate &&
+                                  b.timeSlot === slot &&
+                                  ["pending_payment", "waiting_verification", "confirmed", "rescheduled"].includes(
+                                    b.bookingStatus
+                                  )
+                              );
+                              return (
+                                <option key={slot} value={slot} disabled={isTaken} className="bg-zinc-900">
+                                  {slot} {isTaken ? "(Terisi)" : ""}
+                                </option>
+                              );
+                            })}
+                          </select>
+                        </div>
+                      </div>
+                      <div className="flex gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setIsRescheduling(false)}
+                          className="btn-secondary flex-1 justify-center py-2 text-xs"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            rescheduleMutation.mutate({
+                              booking: selectedBooking,
+                              date: rescheduleDate,
+                              timeSlot: rescheduleTimeSlot,
+                            })
+                          }
+                          disabled={!rescheduleDate || !rescheduleTimeSlot || rescheduleMutation.isPending}
+                          className="flex-1 flex items-center justify-center gap-2 py-2 px-4 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-semibold transition-all disabled:opacity-50"
+                        >
+                          {rescheduleMutation.isPending ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                          )}
+                          Simpan Jadwal Baru
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
             {(selectedBooking.bookingStatus === "waiting_verification" || selectedBooking.bookingStatus === "pending_payment") && (
               <div className="flex gap-3 pt-2">
                 <button
@@ -585,7 +714,7 @@ export default function AdminDashboard() {
               </div>
             )}
 
-            {selectedBooking.bookingStatus === "confirmed" && (
+            {(selectedBooking.bookingStatus === "confirmed" || selectedBooking.bookingStatus === "rescheduled") && (
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => completeMutation.mutate(selectedBooking.id)}

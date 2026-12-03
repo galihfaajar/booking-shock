@@ -1,6 +1,7 @@
 "use client";
 
 import { motion, AnimatePresence } from "framer-motion";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ModalProps {
@@ -47,20 +48,39 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.95, y: 10 }}
             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
             className={cn(
-              "relative w-full rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl",
+              "relative w-full max-h-[90vh] overflow-y-auto rounded-2xl border border-white/10 bg-zinc-900 shadow-2xl",
               sizeMap[size],
               className
             )}
           >
-            {title && (
-              <div className="px-6 pt-6 pb-4 border-b border-white/5">
-                <h2 className="text-lg font-bold text-white">{title}</h2>
-                {description && (
-                  <p className="text-sm text-zinc-400 mt-1">{description}</p>
-                )}
+            {title ? (
+              <div className="px-6 pt-6 pb-4 border-b border-white/5 flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-bold text-white">{title}</h2>
+                  {description && (
+                    <p className="text-sm text-zinc-400 mt-1">{description}</p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup modal"
+                  className="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-all shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Tutup modal"
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 transition-all z-10"
+              >
+                <X className="w-5 h-5" />
+              </button>
             )}
-            <div className={cn(!title && "pt-6", "px-6 pb-6")}>{children}</div>
+            <div className={cn(!title ? "pt-6" : "pt-4", "px-6 pb-6")}>{children}</div>
           </motion.div>
         </div>
       )}
